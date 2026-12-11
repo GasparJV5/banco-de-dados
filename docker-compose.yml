@@ -1,0 +1,30 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: aurorapet_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-aurora_dev_pass}
+      MYSQL_DATABASE: ong_aurorapet
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - aurorapet_data:/var/lib/mysql
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/02_views_triggers.sql:/docker-entrypoint-initdb.d/02_views_triggers.sql:ro
+      - ./sql/03_seeds.sql:/docker-entrypoint-initdb.d/03_seeds.sql:ro
+      - ./sql/05_evolucao_ecossistema_v2.sql:/docker-entrypoint-initdb.d/05_evolucao_ecossistema_v2.sql:ro
+
+  web:
+    build: .
+    container_name: aurorapet_web
+    restart: unless-stopped
+    ports:
+      - "${AURORA_PORT:-5080}:5080"
+    environment:
+      AURORA_PORT: 5080
+    volumes:
+      - ./uploads:/app/uploads
+
+volumes:
+  aurorapet_data:

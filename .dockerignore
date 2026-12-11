@@ -1,0 +1,8 @@
+.git
+.venv
+venv
+__pycache__
+*.db
+uploads/*
+!uploads/.gitkeep
+docs/*.pdf

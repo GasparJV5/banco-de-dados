@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuroraPet — Resgate Cidadão, Gestão de ONGs e Adoção Afetiva</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- Cabeçalho Principal + Alternador de Perfil -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🐾</div>
+        <div>
+          <h1>AuroraPet <span class="badge-version">Ecossistema v2.0</span></h1>
+          <p class="brand-sub">Resgate na Rua • Gestão de ONGs • Adoção Afetiva &amp; Saúde Emocional</p>
+        </div>
+      </div>
+
+      <div class="mode-switcher">
+        <span class="mode-label">Modo de Uso:</span>
+        <div class="segmented" role="group" aria-label="Alternar perfil de visualização">
+          <button type="button" id="btnModoCidadao" class="seg-btn active">👤 Cidadão / Adotante</button>
+          <button type="button" id="btnModoOng" class="seg-btn">🏥 Perfil ONG</button>
+        </div>
+        <select id="selectOngAtiva" class="ong-active-select hidden" aria-label="Selecionar ONG ativa"></select>
+      </div>
+    </div>
+
+    <!-- Barra de Indicadores em Tempo Real -->
+    <div class="container kpi-strip" id="kpiStrip">
+      <div class="kpi-pill"><strong id="kpiDisponiveis">-</strong><span>Pets p/ Adoção</span></div>
+      <div class="kpi-pill warn"><strong id="kpiRuaAbertos">-</strong><span>Na Rua Aguardando</span></div>
+      <div class="kpi-pill"><strong id="kpiVagasOngs">-</strong><span>Vagas Livres em ONGs</span></div>
+      <div class="kpi-pill ok"><strong id="kpiAdotados">-</strong><span>Vidas Adotadas</span></div>
+      <div class="kpi-pill"><strong id="kpiArrecadado">R$ -</strong><span>Transparência Doado</span></div>
+    </div>
+  </header>
+
+  <!-- Faixa de Modo ONG Ativo -->
+  <div id="ongModeBanner" class="ong-mode-banner hidden">
+    <div class="container ong-mode-inner">
+      <div>
+        <strong>🏥 Painel Operacional Ativo:</strong>
+        <span id="ongModeText">Gerenciando recepção, capacidade, fila de resgates e postagens da ONG.</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-light" id="btnIrPainelOng">Abrir Gestão da ONG</button>
+    </div>
+  </div>
+
+  <!-- Navegação por Abas -->
+  <nav class="main-tabs" aria-label="Seções principais">
+    <div class="container tabs-scroll">
+      <button type="button" class="tab-btn active" data-tab="tabAdotar">💚 Adotar (Cards)</button>
+      <button type="button" class="tab-btn" data-tab="tabRua">📸 Rua &amp; Mapa</button>
+      <button type="button" class="tab-btn" data-tab="tabOngs">🏥 ONGs &amp; Capacidade</button>
+      <button type="button" class="tab-btn" data-tab="tabPerfis">💉 Perfil Pet &amp; Vacinas</button>
+      <button type="button" class="tab-btn" data-tab="tabComunidade">💬 Comunidade &amp; SQL</button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- ===================================================================== -->
+    <!-- ABA 1: CARDS ESTILO TINDER + SAÚDE EMOCIONAL                          -->
+    <!-- ===================================================================== -->
+    <section id="tabAdotar" class="tab-panel active">
+      <div class="emotional-hero">
+        <div class="emotional-copy">
+          <span class="eyebrow">Diferencial Social &amp; Humano</span>
+          <h2>Adotar transforma duas vidas: a do animal e a de quem acolhe</h2>
+          <p>
+            O vínculo diário com um pet auxilia na construção de rotina, estímulo a caminhadas e acolhimento afetivo
+            em momentos de <strong>ansiedade, depressão, perda de parentes (luto) e solidão</strong>.
+          </p>
+          <div class="medical-disclaimer">
+            <strong>🩺 Orientação de Responsabilidade Clínica:</strong>
+            A adoção é um suporte afetivo complementar de qualidade de vida e <strong>não substitui diagnóstico ou tratamento médico e psicológico</strong>. Consulte sempre seu médico para acompanhamento.
+          </div>
+        </div>
+        <div class="emotional-actions">
+          <button type="button" class="btn btn-outline-light" id="btnVerRelatoMedico">🩺 Ver Espaço de Indicação Médica</button>
+        </div>
+      </div>
+
+      <!-- Filtros de Afinidade Afetiva e Espécie -->
+      <div class="filter-bar">
+        <button type="button" class="chip active" data-filter-emocional="" data-filter-especie="">Todos os Pets</button>
+        <button type="button" class="chip" data-filter-especie="Cão" data-filter-emocional="">🐶 Cães</button>
+        <button type="button" class="chip" data-filter-especie="Gato" data-filter-emocional="">🐱 Gatos</button>
+        <button type="button" class="chip" data-filter-especie="" data-filter-emocional="Ansiedade">🌿 Companhia Calma (Ansiedade &amp; Rotina)</button>
+        <button type="button" class="chip" data-filter-especie="" data-filter-emocional="Solidão">🤍 Acolhimento (Solidão &amp; Luto)</button>
+        <button type="button" class="chip" data-filter-especie="" data-filter-emocional="Caminhadas">☀️ Energia &amp; Caminhadas</button>
+      </div>
+
+      <div class="tinder-layout">
+        <!-- Coluna Central: Deck Deslizável estilo Tinder -->
+        <div class="tinder-stage">
+          <div class="deck-counter" id="deckCounter">Carregando pets disponíveis...</div>
+
+          <div class="tinder-deck" id="tinderDeck">
+            <!-- Card injetado via JS -->
+          </div>
+
+          <div class="tinder-controls">
+            <button type="button" class="circle-btn neutral" id="btnRewindDeck" title="Recomeçar pilha">↺</button>
+            <button type="button" class="circle-btn skip" id="btnSkipCard" title="Ver próximo pet">✕<span>Próximo</span></button>
+            <button type="button" class="circle-btn info" id="btnInfoCard" title="Ver vacinas e prontuário">💉<span>Prontuário</span></button>
+            <button type="button" class="circle-btn adopt" id="btnLoveCard" title="Quero adotar na ONG">💚<span>Ir à ONG Adotar</span></button>
+          </div>
+          <p class="swipe-hint">Dica: você também pode arrastar o card para a direita (💚 Adotar na ONG) ou esquerda (✕ Próximo).</p>
+        </div>
+
+        <!-- Coluna Lateral: Espaço Médico & Como Funciona a Adoção Presencial -->
+        <aside class="side-stack">
+          <div class="card">
+            <h3>🏥 Como funciona a adoção no AuroraPet?</h3>
+            <ol class="steps-list">
+              <li><strong>Escolha com propósito:</strong> deslize os cards e conheça a história, vacinas e perfil emocional do pet.</li>
+              <li><strong>Dê Match Presencial:</strong> clique em <em>Ir à ONG Adotar</em> para agendar sua visita.</li>
+              <li><strong>Vá até a ONG acolhedora:</strong> conheça o pet pessoalmente, receba orientação da equipe e assine o Termo de Responsabilidade.</li>
+              <li><strong>Acompanhe a vida toda:</strong> continue usando a Carteira Digital do AuroraPet para vacinas e fotos!</li>
+            </ol>
+          </div>
+
+          <div class="card medical-card" id="medicalBox">
+            <div class="card-header-row">
+              <h3>🩺 Indicação &amp; Parecer Médico</h3>
+              <button type="button" class="btn btn-xs btn-secondary" id="btnNovoRelatoMedico">+ Registrar Parecer</button>
+            </div>
+            <div id="relatosMedicosList"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: FOTOGRAFAR NA RUA & MAPA DE PONTOS CRÍTICOS                    -->
+    <!-- ===================================================================== -->
+    <section id="tabRua" class="tab-panel">
+      <div class="section-head">
+        <div>
+          <h2>📸 Registro Fotográfico de Animais na Rua &amp; Mapa Comunitário</h2>
+          <p>Fotografe um animal avistado, crie o perfil dele na hora e acione ou localize a ONG mais próxima com vaga disponível.</p>
+        </div>
+        <a href="/relatorio/mapeamento-rua.csv" class="btn btn-secondary">📥 Exportar Relatório CSV</a>
+      </div>
+
+      <div class="grid-2col">
+        <!-- Formulário de Registro na Rua -->
+        <form id="formRua" class="card form-card">
+          <h3>1. Fotografar &amp; Criar Perfil de Resgate</h3>
+
+          <div class="photo-capture-box">
+            <label for="inputFotoRua" class="photo-upload-btn">
+              📷 Tirar Foto com a Câmera ou Escolher Imagem
+            </label>
+            <input type="file" id="inputFotoRua" accept="image/*" capture="environment" class="sr-only" />
+            <div id="previewFotoRuaWrap" class="photo-preview hidden">
+              <img id="previewFotoRua" alt="Pré-visualização da foto do animal" />
+              <span class="photo-status" id="statusUploadRua">Foto pronta</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="ruaNomePet">Apelido / Identificação p/ o Perfil *</label>
+              <input type="text" id="ruaNomePet" placeholder="Ex.: Caramelo da Praça, Gatinho Branco" required />
+            </div>
+            <div class="field">
+              <label for="ruaEspecie">Espécie *</label>
+              <select id="ruaEspecie">
+                <option value="Cão">Cão</option>
+                <option value="Gato">Gato</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="ruaPorte">Porte Aparente</label>
+              <select id="ruaPorte">
+                <option value="Pequeno">Pequeno</option>
+                <option value="Médio" selected>Médio</option>
+                <option value="Grande">Grande</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ruaCondicao">Condição Aparente *</label>
+              <select id="ruaCondicao">
+                <option value="Dócil / Abandonado em via pública">Dócil / Abandonado em via pública</option>
+                <option value="Desnutrido / Com fome e sede">Desnutrido / Com fome e sede</option>
+                <option value="Ferido / Precisa de socorro urgente">Ferido / Precisa de socorro urgente</option>
+                <option value="Filhote desacompanhado">Filhote desacompanhado</option>
+                <option value="Fêmea gestante ou com ninhada">Fêmea gestante ou com ninhada</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="location-picker-bar">
+            <span><strong>2. Local do Avistamento:</strong> clique no mapa ou use seu GPS</span>
+            <button type="button" class="btn btn-xs btn-secondary" id="btnUsarGps">📍 Usar Meu GPS</button>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="ruaBairro">Bairro *</label>
+              <input type="text" id="ruaBairro" placeholder="Ex.: Boa Vista, Casa Amarela, Piedade" required />
+            </div>
+            <div class="field">
+              <label for="ruaCidade">Cidade / UF</label>
+              <input type="text" id="ruaCidade" value="Recife - PE" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ruaReferencia">Endereço ou Ponto de Referência *</label>
+            <input type="text" id="ruaReferencia" placeholder="Ex.: Em frente à padaria central, próximo à parada de ônibus" required />
+          </div>
+
+          <div class="form-row coords-row">
+            <div class="field">
+              <label for="ruaLat">Latitude</label>
+              <input type="number" step="0.000001" id="ruaLat" value="-8.0578" required />
+            </div>
+            <div class="field">
+              <label for="ruaLng">Longitude</label>
+              <input type="number" step="0.000001" id="ruaLng" value="-34.8829" required />
+            </div>
+          </div>
+
+          <!-- Recomendação Automática da ONG mais próxima -->
+          <div id="boxOngMaisProxima" class="nearest-ong-box">
+            Calculando ONG mais próxima com vaga disponível...
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="ruaReportadoPor">Seu Nome</label>
+              <input type="text" id="ruaReportadoPor" placeholder="Ex.: Morador Solidário" />
+            </div>
+            <div class="field">
+              <label for="ruaTelefone">Seu WhatsApp / Telefone</label>
+              <input type="text" id="ruaTelefone" placeholder="(81) 99999-0000" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ruaObs">Observações (água/ração deixada, abrigo provisório, comportamento)</label>
+            <textarea id="ruaObs" rows="2" placeholder="Conte detalhes que ajudem a equipe de resgate..."></textarea>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="ruaSolicitarResgate" checked />
+            <span><strong>Solicitar que a ONG vá buscar / acolher</strong> (também registra no mapa comunitário)</span>
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-block">🚨 Criar Perfil do Pet &amp; Sinalizar no Mapa</button>
+        </form>
+
+        <!-- Mapa Interativo + Relatório por Bairro -->
+        <div class="stack-col">
+          <div class="card map-card">
+            <div class="card-header-row">
+              <h3>🗺️ Mapa de Animais Sinalizados &amp; ONGs</h3>
+              <div class="map-legend">
+                <span class="dot dot-street"></span> Na Rua
+                <span class="dot dot-rescued"></span> Acolhido
+                <span class="dot dot-ong"></span> ONG
+              </div>
+            </div>
+            <div id="mapaRua" class="leaflet-box" aria-label="Mapa comunitário de animais e ONGs"></div>
+            <p class="small-muted">Clique em qualquer ponto do mapa para preencher automaticamente a latitude e longitude do avistamento.</p>
+          </div>
+
+          <div class="card">
+            <h3>📊 Relatório de Mapeamento por Bairro (Pontos Críticos)</h3>
+            <div class="table-wrap">
+              <table class="data-table" id="tabelaRelatorioBairros">
+                <thead>
+                  <tr>
+                    <th>Bairro</th>
+                    <th>Cidade</th>
+                    <th>Total Sinalizados</th>
+                    <th>Aguardando Resgate</th>
+                    <th>Já Acolhidos</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista Visual dos Animais Sinalizados na Rua -->
+      <div class="card mt-lg">
+        <h3>🐾 Perfis Criados a partir de Sinalizações na Rua</h3>
+        <div id="listaSinalizacoesRua" class="cards-grid"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 3: ONGS PARCEIRAS, ROTA, CAPACIDADE, DOAÇÕES & PAINEL DA ONG      -->
+    <!-- ===================================================================== -->
+    <section id="tabOngs" class="tab-panel">
+      <div class="section-head">
+        <div>
+          <h2>🏥 Rede de ONGs: Rota, Capacidade, Telefone e Como Doar</h2>
+          <p>Consulte a lotação em tempo real de cada abrigo, trace a rota para visita presencial ou gerencie a recepção da ONG.</p>
+        </div>
+        <div class="head-btns">
+          <button type="button" class="btn btn-secondary" id="btnAbrirModalDoacao">💝 Fazer Doação p/ Campanha</button>
+          <button type="button" class="btn btn-primary" id="btnAbrirNovaOng">+ Cadastrar ONG</button>
+        </div>
+      </div>
+
+      <!-- Diretório Público de ONGs -->
+      <div id="gridOngs" class="ongs-grid"></div>
+
+      <!-- Painel Operacional do Perfil da ONG -->
+      <div class="card ong-admin-panel mt-lg" id="painelOperacionalOng">
+        <div class="card-header-row">
+          <div>
+            <span class="eyebrow">Área de Gestão da Instituição</span>
+            <h3 id="tituloPainelOng">🏥 Painel Operacional da ONG</h3>
+          </div>
+          <select id="selectOngGerenciada" class="select-inline"></select>
+        </div>
+
+        <div class="grid-3col mt-md">
+          <!-- 1. Controle de Recepção e Capacidade -->
+          <form id="formGestaoOng" class="subcard">
+            <h4>⚙️ Recepção, Capacidade &amp; Doações</h4>
+            <div class="form-row">
+              <div class="field">
+                <label for="ongEditCap">Capacidade Máx.</label>
+                <input type="number" id="ongEditCap" min="1" required />
+              </div>
+              <div class="field">
+                <label for="ongEditOcup">Vagas Ocupadas</label>
+                <input type="number" id="ongEditOcup" min="0" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="ongEditStatus">Status da Recepção</label>
+              <select id="ongEditStatus">
+                <option value="Recepção Aberta">Recepção Aberta</option>
+                <option value="Capacidade em Atenção">Capacidade em Atenção</option>
+                <option value="Lotação Máxima">Lotação Máxima</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ongEditHorario">Horário de Recepção</label>
+              <input type="text" id="ongEditHorario" required />
+            </div>
+            <div class="field">
+              <label for="ongEditTelefone">Telefone / Contato</label>
+              <input type="text" id="ongEditTelefone" required />
+            </div>
+            <div class="field">
+              <label for="ongEditPix">Chave PIX p/ Doações</label>
+              <input type="text" id="ongEditPix" required />
+            </div>
+            <div class="field">
+              <label for="ongEditInsumos">Insumos Prioritários (Ração/Remédios)</label>
+              <input type="text" id="ongEditInsumos" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Salvar Capacidade &amp; Dados da ONG</button>
+          </form>
+
+          <!-- 2. Fila de Chamados de Resgate na Rua -->
+          <div class="subcard">
+            <h4>🚑 Fila de Resgates Solicitados na Rua</h4>
+            <p class="small-muted">Ao acolher um animal sinalizado na rua, o perfil dele entra na ONG e atualiza as vagas ocupadas.</p>
+            <div id="filaResgatesOng" class="queue-list"></div>
+          </div>
+
+          <!-- 3. Visitas Presenciais de Adoção Agendadas -->
+          <div class="subcard">
+            <h4>💚 Visitas de Adoção Agendadas (Cards)</h4>
+            <p class="small-muted">Confirme quando o adotante comparecer presencialmente à ONG e assinar o Termo de Responsabilidade.</p>
+            <div id="filaVisitasOng" class="queue-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 4: CRIAR PERFIL DO PET, REGISTRO & CARTEIRA DE VACINAS            -->
+    <!-- ===================================================================== -->
+    <section id="tabPerfis" class="tab-panel">
+      <div class="section-head">
+        <div>
+          <h2>💉 Perfil Completo do Pet, Registro &amp; Carteirinha de Vacinação</h2>
+          <p>Cadastre um novo pet (da ONG ou já adotado/tutor) para acompanhar vacinas, vermífugos, microchip/registro e histórico clínico.</p>
+        </div>
+      </div>
+
+      <div class="grid-profile-layout">
+        <!-- Formulário Criar Perfil do Pet -->
+        <form id="formNovoPet" class="card form-card">
+          <h3>➕ Criar Perfil do Pet</h3>
+
+          <div class="photo-capture-box">
+            <label for="inputFotoNovoPet" class="photo-upload-btn">📷 Enviar / Tirar Foto do Pet</label>
+            <input type="file" id="inputFotoNovoPet" accept="image/*" class="sr-only" />
+            <div id="previewNovoPetWrap" class="photo-preview hidden">
+              <img id="previewNovoPet" alt="Foto do novo pet" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="petNome">Nome do Pet *</label>
+              <input type="text" id="petNome" placeholder="Ex.: Bento, Mel, Paçoca" required />
+            </div>
+            <div class="field">
+              <label for="petOrigem">Vínculo do Cadastro *</label>
+              <select id="petOrigem">
+                <option value="TUTOR">Pet de Tutor / Pós-Adoção (Acompanhamento)</option>
+                <option value="ONG">Pet Acolhido em ONG (Disponível p/ Adoção)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="petEspecie">Espécie</label>
+              <select id="petEspecie">
+                <option value="Cão">Cão</option>
+                <option value="Gato">Gato</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="petPorte">Porte</label>
+              <select id="petPorte">
+                <option value="Pequeno">Pequeno</option>
+                <option value="Médio" selected>Médio</option>
+                <option value="Grande">Grande</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="petSexo">Sexo</label>
+              <select id="petSexo">
+                <option value="Macho">Macho</option>
+                <option value="Fêmea">Fêmea</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="petIdade">Idade Estimada</label>
+              <input type="text" id="petIdade" placeholder="Ex.: 8 meses, 2 anos" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="petRaca">Raça / Pelagem</label>
+              <input type="text" id="petRaca" value="SRD (Sem Raça Definida)" />
+            </div>
+            <div class="field">
+              <label for="petRegistro">Registro / Microchip (opcional)</label>
+              <input type="text" id="petRegistro" placeholder="Gerado automaticamente se vazio" />
+            </div>
+          </div>
+
+          <div class="field" id="wrapPetOngSelect">
+            <label for="petOngId">ONG Responsável (caso acolhido por ONG)</label>
+            <select id="petOngId"></select>
+          </div>
+
+          <div class="field">
+            <label for="petPerfilEmocional">Perfil de Afinidade Emocional</label>
+            <select id="petPerfilEmocional">
+              <option value="Companhia calma (Ansiedade & Rotina)">Companhia calma (Ansiedade &amp; Rotina)</option>
+              <option value="Acolhimento afetivo (Solidão & Luto)">Acolhimento afetivo (Solidão &amp; Luto)</option>
+              <option value="Energia & Caminhadas (Estímulo ao ar livre)">Energia &amp; Caminhadas (Estímulo ao ar livre)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="petSaude">Condição Atual de Saúde</label>
+            <input type="text" id="petSaude" value="Saudável • Em acompanhamento vacinal" />
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="petVacinaInicial">Vacina Inicial Já Aplicada (opcional)</label>
+              <input type="text" id="petVacinaInicial" placeholder="Ex.: V10 (1ª dose), Antirrábica" />
+            </div>
+            <div class="field">
+              <label for="petProximaDose">Próxima Dose / Reforço</label>
+              <input type="date" id="petProximaDose" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="petHistoria">História / Observações do Pet</label>
+            <textarea id="petHistoria" rows="2" placeholder="Conte o temperamento, rotina e cuidados especiais..."></textarea>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="petCastrado" />
+            <span>Animal já castrado</span>
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-block">💾 Criar Perfil &amp; Carteira Digital</button>
+        </form>
+
+        <!-- Catálogo de Pets + Acesso à Carteira de Vacinas -->
+        <div class="card">
+          <div class="card-header-row">
+            <h3>📋 Prontuários &amp; Carteiras de Vacinação</h3>
+            <input type="search" id="buscaPetCarteira" class="search-input" placeholder="Buscar por nome ou código AUR-..." />
+          </div>
+          <div id="gridTodosPets" class="pets-catalog-grid mt-md"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 5: MURAL DE FOTOS/COMENTÁRIOS & TRANSPARÊNCIA SQL                 -->
+    <!-- ===================================================================== -->
+    <section id="tabComunidade" class="tab-panel">
+      <div class="grid-2col">
+        <!-- Mural Social (ONGs + Comunidade) -->
+        <div class="stack-col">
+          <form id="formPostMural" class="card form-card">
+            <h3>📸 Publicar Foto ou Atualização no Mural</h3>
+            <p class="small-muted">ONGs, voluntários e adotantes podem compartilhar a evolução dos animais e interagir nos comentários.</p>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="muralAutorNome">Publicado por *</label>
+                <input type="text" id="muralAutorNome" placeholder="Seu nome ou nome da ONG" required />
+              </div>
+              <div class="field">
+                <label for="muralAutorTipo">Perfil</label>
+                <select id="muralAutorTipo">
+                  <option value="Comunidade">Comunidade</option>
+                  <option value="ONG">Perfil ONG</option>
+                  <option value="Adotante">Adotante</option>
+                  <option value="Voluntário">Voluntário</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="muralPetId">Vincular a um Pet (opcional)</label>
+                <select id="muralPetId"></select>
+              </div>
+              <div class="field">
+                <label for="inputFotoMural">Anexar Foto (opcional)</label>
+                <input type="file" id="inputFotoMural" accept="image/*" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="muralLegenda">Mensagem / Relato *</label>
+              <textarea id="muralLegenda" rows="2" placeholder="Compartilhe novidades, campanhas ou evolução de um pet..." required></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Publicar no Mural</button>
+          </form>
+
+          <div id="feedMural" class="feed-stack"></div>
+        </div>
+
+        <!-- Transparência de Campanhas + Explorador das 17 Consultas SQL -->
+        <div class="stack-col">
+          <div class="card">
+            <div class="card-header-row">
+              <h3>💝 Campanhas &amp; Prestação de Contas (`vw_dashboard_campanhas`)</h3>
+              <button type="button" class="btn btn-xs btn-primary" id="btnDoarRapido">+ Doar</button>
+            </div>
+            <div id="listaCampanhas" class="campaigns-list mt-sm"></div>
+          </div>
+
+          <div class="card">
+            <h3>🗄️ Engenharia de Dados ao Vivo (15 Consultas Parte 3 + Views v2)</h3>
+            <p class="small-muted">Selecione qualquer indicador analítico do banco relacional para inspecionar o SQL e o resultado em tempo real:</p>
+            <div class="field mt-sm">
+              <select id="selectConsultaSql"></select>
+            </div>
+            <pre id="codigoConsultaSql" class="sql-code"></pre>
+            <div class="table-wrap">
+              <table class="data-table" id="tabelaConsultaSql">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: AGENDAR VISITA PRESENCIAL NA ONG (TINDER MATCH)                -->
+  <!-- ======================================================================= -->
+  <dialog id="modalAdotar" class="aurora-modal">
+    <form id="formInteresseAdocao" class="modal-body">
+      <div class="modal-head">
+        <h3 id="modalAdotarTitulo">💚 Agendar Visita Presencial na ONG</h3>
+        <button type="button" class="close-btn" data-close-modal="modalAdotar">✕</button>
+      </div>
+
+      <div id="modalAdotarResumoOng" class="ong-callout"></div>
+
+      <input type="hidden" id="adocaoIdPet" />
+
+      <div class="form-row">
+        <div class="field">
+          <label for="adocaoNome">Seu Nome Completo *</label>
+          <input type="text" id="adocaoNome" required />
+        </div>
+        <div class="field">
+          <label for="adocaoTelefone">WhatsApp / Telefone *</label>
+          <input type="text" id="adocaoTelefone" placeholder="(81) 99999-0000" required />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label for="adocaoCpf">CPF (para o Termo de Responsabilidade)</label>
+          <input type="text" id="adocaoCpf" placeholder="Somente números" />
+        </div>
+        <div class="field">
+          <label for="adocaoDataVisita">Data Desejada p/ Ir à ONG *</label>
+          <input type="date" id="adocaoDataVisita" required />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="adocaoMotivo">O que você busca nessa adoção?</label>
+        <select id="adocaoMotivo">
+          <option value="Companhia afetiva e adoção responsável em família">Companhia afetiva e adoção responsável em família</option>
+          <option value="Apoio emocional na rotina (ansiedade / estresse diário)">Apoio emocional na rotina (ansiedade / estresse diário)</option>
+          <option value="Companhia contra solidão ou acolhimento pós-luto">Companhia contra solidão ou acolhimento pós-luto</option>
+          <option value="Estímulo para caminhadas e vida ativa">Estímulo para caminhadas e vida ativa</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="adocaoObs">Observações (tipo de moradia, outros pets, dúvidas)</label>
+        <textarea id="adocaoObs" rows="2"></textarea>
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" id="adocaoCienteMedico" checked required />
+        <span>Compreendo que a adoção é presencial na ONG (com Termo de Responsabilidade) e que, em questões de saúde emocional, o convívio com o pet complementa — mas nunca substitui — acompanhamento médico.</span>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="modalAdotar">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar Visita Presencial na ONG</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: PRONTUÁRIO COMPLETO & CARTEIRA DE VACINAÇÃO DO PET             -->
+  <!-- ======================================================================= -->
+  <dialog id="modalProntuario" class="aurora-modal modal-lg">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h3 id="prontuarioTitulo">💉 Prontuário &amp; Carteira Digital do Pet</h3>
+        <button type="button" class="close-btn" data-close-modal="modalProntuario">✕</button>
+      </div>
+
+      <div id="prontuarioConteudo"></div>
+
+      <form id="formNovaVacina" class="subcard mt-md">
+        <h4>➕ Registrar Vacina, Vermífugo ou Consulta</h4>
+        <input type="hidden" id="vacinaIdPet" />
+        <div class="form-row">
+          <div class="field">
+            <label for="vacinaTipo">Tipo</label>
+            <select id="vacinaTipo">
+              <option value="Vacina">Vacina</option>
+              <option value="Vermífugo">Vermífugo / Antipulgas</option>
+              <option value="Exame/Consulta">Exame / Consulta</option>
+              <option value="Castração">Castração</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="vacinaNome">Descrição / Imunizante *</label>
+            <input type="text" id="vacinaNome" placeholder="Ex.: Polivalente V10, Antirrábica, V4" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="vacinaClinica">Lote / Clínica ou ONG</label>
+            <input type="text" id="vacinaClinica" placeholder="Ex.: Lote 402 • Clínica Solidária" />
+          </div>
+          <div class="field">
+            <label for="vacinaData">Data Aplicada *</label>
+            <input type="date" id="vacinaData" required />
+          </div>
+          <div class="field">
+            <label for="vacinaProxima">Próxima Dose</label>
+            <input type="date" id="vacinaProxima" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Adicionar à Carteira do Pet</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: DOAÇÃO TRANSPARENTE (ACIONA TRIGGER SQL)                       -->
+  <!-- ======================================================================= -->
+  <dialog id="modalDoacao" class="aurora-modal">
+    <form id="formDoacao" class="modal-body">
+      <div class="modal-head">
+        <h3>💝 Apoiar ONG / Campanha (Transparência SQL)</h3>
+        <button type="button" class="close-btn" data-close-modal="modalDoacao">✕</button>
+      </div>
+      <p class="small-muted">Cada contribuição dispara automaticamente o trigger <code>trg_atualiza_historico_doador</code> e atualiza o painel público de prestação de contas.</p>
+      <div class="form-row">
+        <div class="field">
+          <label for="doacaoNome">Seu Nome ou Empresa *</label>
+          <input type="text" id="doacaoNome" required />
+        </div>
+        <div class="field">
+          <label for="doacaoDoc">CPF ou CNPJ</label>
+          <input type="text" id="doacaoDoc" placeholder="Opcional p/ ranking" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="doacaoValor">Valor (R$) *</label>
+          <input type="number" step="0.01" min="1" id="doacaoValor" value="50.00" required />
+        </div>
+        <div class="field">
+          <label for="doacaoForma">Forma de Pagamento</label>
+          <select id="doacaoForma">
+            <option value="Pix">Pix</option>
+            <option value="Transferência">Transferência</option>
+            <option value="Cartão">Cartão</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="doacaoCampanha">Destinar a uma Campanha</label>
+        <select id="doacaoCampanha"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="modalDoacao">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar Doação</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: CADASTRAR NOVA ONG                                             -->
+  <!-- ======================================================================= -->
+  <dialog id="modalNovaOng" class="aurora-modal">
+    <form id="formNovaOng" class="modal-body">
+      <div class="modal-head">
+        <h3>🏥 Cadastrar Nova ONG Parceira</h3>
+        <button type="button" class="close-btn" data-close-modal="modalNovaOng">✕</button>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="novaOngNome">Nome da ONG *</label>
+          <input type="text" id="novaOngNome" required />
+        </div>
+        <div class="field">
+          <label for="novaOngCnpj">CNPJ *</label>
+          <input type="text" id="novaOngCnpj" placeholder="00.000.000/0001-00" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="novaOngBairro">Bairro *</label>
+          <input type="text" id="novaOngBairro" required />
+        </div>
+        <div class="field">
+          <label for="novaOngCidade">Cidade / UF</label>
+          <input type="text" id="novaOngCidade" value="Recife - PE" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="novaOngEndereco">Endereço Completo *</label>
+        <input type="text" id="novaOngEndereco" required />
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="novaOngLat">Latitude</label>
+          <input type="number" step="0.000001" id="novaOngLat" value="-8.0520" />
+        </div>
+        <div class="field">
+          <label for="novaOngLng">Longitude</label>
+          <input type="number" step="0.000001" id="novaOngLng" value="-34.8950" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="novaOngTel">Telefone / WhatsApp *</label>
+          <input type="text" id="novaOngTel" required />
+        </div>
+        <div class="field">
+          <label for="novaOngCap">Capacidade Total *</label>
+          <input type="number" id="novaOngCap" value="30" min="1" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="novaOngPix">Chave PIX p/ Doações *</label>
+        <input type="text" id="novaOngPix" required />
+      </div>
+      <div class="field">
+        <label for="novaOngInsumos">Insumos Prioritários</label>
+        <input type="text" id="novaOngInsumos" placeholder="Ração, medicamentos, cobertores..." />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="modalNovaOng">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Cadastrar ONG</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 5: CADASTRAR RELATO / INDICAÇÃO MÉDICA                            -->
+  <!-- ======================================================================= -->
+  <dialog id="modalRelatoMedico" class="aurora-modal">
+    <form id="formRelatoMedico" class="modal-body">
+      <div class="modal-head">
+        <h3>🩺 Registrar Parecer / Indicação Médica</h3>
+        <button type="button" class="close-btn" data-close-modal="modalRelatoMedico">✕</button>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="medNome">Nome do Médico(a) / Profissional *</label>
+          <input type="text" id="medNome" placeholder="Ex.: Dr. Marcos Andrade" required />
+        </div>
+        <div class="field">
+          <label for="medRegistro">Registro Profissional (CRM / CRP) *</label>
+          <input type="text" id="medRegistro" placeholder="Ex.: CRM-PE 00000" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="medEsp">Especialidade *</label>
+        <input type="text" id="medEsp" placeholder="Ex.: Psiquiatria / Clínica Médica" required />
+      </div>
+      <div class="field">
+        <label for="medTitulo">Título da Orientação</label>
+        <input type="text" id="medTitulo" value="Convivência responsável com pets como suporte complementar em saúde emocional" />
+      </div>
+      <div class="field">
+        <label for="medDepoimento">Relato Clínico *</label>
+        <textarea id="medDepoimento" rows="4" placeholder="Relato técnico sobre os benefícios do vínculo afetivo em casos de ansiedade, depressão, luto e solidão, reforçando o acompanhamento médico contínuo..." required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="modalRelatoMedico">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Publicar Parecer Clínico</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
